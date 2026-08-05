@@ -9,7 +9,7 @@
  *    la synchronisation est invisible pour l'utilisateur final.
  */
 window.APP_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbx6OLQvBIrKRmGoDmjKEx2cEtCQgDwj02I17pS0hkuFpPFakXLSEt0CPgaRMQaLgKXK/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbz8K7Beg1xA88TqSG6kOUYb14nRHhf_uPUX_lEKC_bjzMVF1icoow6S8pEwlFAkVRsu/exec",
   RESTAURANT_NOM: "Salon Pro",
   DEVISE: "DZD",
   LOCALE: "fr-DZ",
