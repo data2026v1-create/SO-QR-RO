@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cuisine — Commandes en direct</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  header.bar{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px; background:var(--pine); color:var(--paper-2); position:sticky; top:0; z-index:10; }
+  header.bar h1{ color:var(--paper-2); font-size:1.1rem; }
+  header.bar .right{ display:flex; align-items:center; gap:12px; }
+  .live-dot{ width:9px; height:9px; border-radius:50%; background:var(--sage); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
+  main{ padding:18px; }
+  .board{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
+  .order-card{ padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .order-head{ display:flex; align-items:center; justify-content:space-between; }
+  .order-head .id{ font-family:var(--font-mono); font-size:.78rem; color:var(--ash); }
+  .order-items{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  .order-items li{ display:flex; justify-content:space-between; font-size:.92rem; padding:4px 0; border-bottom:1px dashed var(--line); }
+  .order-items li b{ font-family:var(--font-mono); color:var(--pine); }
+  .comment{ background:#F4DCC7; color:var(--rust); border-radius:var(--r-sm); padding:8px 10px; font-size:.85rem; }
+  .order-foot{ display:flex; align-items:center; justify-content:space-between; margin-top:auto; }
+  .elapsed{ font-family:var(--font-mono); font-size:.8rem; color:var(--ash); }
+  .empty-hint{ text-align:center; padding:80px 20px; color:var(--ash); }
+  select#sound-toggle{ background:transparent; color:var(--paper-2); border:1px solid var(--line-dark); border-radius:8px; padding:6px 8px; font-size:.8rem; }
+</style>
+</head>
+<body>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script>
+PinGate.protect({ role: "cuisine", title: "Cuisine", onSuccess: boot });
+
+let lastCount = 0;
+let soundOn = true;
+
+function boot() {
+  document.body.innerHTML = `
+    <header class="bar">
+      <h1>🍳 Cuisine — commandes en direct</h1>
+      <div class="right">
+        <span class="live-dot"></span>
+        <select id="sound-toggle"><option value="on">🔔 Son activé</option><option value="off">🔕 Son coupé</option></select>
+        <button class="btn btn-ghost" id="logout" style="color:var(--paper-2);border-color:var(--line-dark)">Déconnexion</button>
+      </div>
+    </header>
+    <main><div class="board" id="board"><div class="empty-hint">Chargement…</div></div></main>
+  `;
+  document.getElementById("logout").addEventListener("click", () => PinGate.logout("cuisine"));
+  document.getElementById("sound-toggle").addEventListener("change", e => soundOn = e.target.value === "on");
+  refresh();
+  setInterval(refresh, 6000);
+  setInterval(() => document.querySelectorAll("[data-elapsed]").forEach(updateElapsed), 15000);
+}
+
+async function refresh() {
+  try {
+    const res = await Api.get("getOrders", { statuts: "Reçue,En préparation", token: PinGate.token("cuisine") });
+    const orders = res.data || [];
+    if (orders.length > lastCount) beep();
+    lastCount = orders.length;
+    renderBoard(orders);
+  } catch (e) {
+    showToast(e.message, "error");
+  }
+}
+
+function renderBoard(orders) {
+  const board = document.getElementById("board");
+  if (!orders.length) { board.innerHTML = `<div class="empty-hint">Aucune commande en attente. ☕</div>`; return; }
+  board.innerHTML = orders.map(orderCardHtml).join("");
+  board.querySelectorAll("[data-start]").forEach(b => b.addEventListener("click", () => setStatus(b.dataset.start, "En préparation")));
+  board.querySelectorAll("[data-ready]").forEach(b => b.addEventListener("click", () => setStatus(b.dataset.ready, "Prête")));
+}
+
+function orderCardHtml(o) {
+  const items = (o.Items || []).map(it => `<li><span>${it.qty} × ${escapeHtml(it.nom)}</span><b>${escapeHtml(String(it.qty))}</b></li>`).join("");
+  const isNouvelle = o.Statut === "Reçue";
+  return `
+    <div class="card ticket order-card">
+      <div class="order-head">
+        <div class="table-chip">${escapeHtml(o.Table)}</div>
+        <span class="badge ${isNouvelle ? 'badge-recue' : 'badge-preparation'}">${escapeHtml(o.Statut)}</span>
+      </div>
+      <div class="id">${escapeHtml(o.OrderID)}</div>
+      <ul class="order-items">${items}</ul>
+      ${o.Commentaire ? `<div class="comment">💬 ${escapeHtml(o.Commentaire)}</div>` : ""}
+      <div class="order-foot">
+        <span class="elapsed" data-elapsed data-since="${o.DateHeure}">${tempsEcoule(o.DateHeure)}</span>
+        ${isNouvelle
+          ? `<button class="btn btn-primary" data-start="${o.OrderID}">Commencer</button>`
+          : `<button class="btn btn-brass" data-ready="${o.OrderID}">Marquer prête</button>`}
+      </div>
+    </div>`;
+}
+
+function updateElapsed(el) { el.textContent = tempsEcoule(el.dataset.since); }
+
+async function setStatus(orderId, statut) {
+  try {
+    await Api.post("updateOrderStatus", { orderId, statut, token: PinGate.token("cuisine") });
+    showToast("Commande mise à jour");
+    refresh();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+function beep() {
+  if (!soundOn) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 180);
+  } catch {}
+}
+
+function escapeHtml(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+</script>
+</body>
+</html>

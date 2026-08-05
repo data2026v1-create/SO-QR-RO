@@ -1,0 +1,16 @@
+{
+  "name": "Gestion des Commandes Restaurant & Salon de Thé Pro",
+  "short_name": "Menu & Commande",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14302A",
+  "theme_color": "#14302A",
+  "orientation": "portrait",
+  "lang": "fr",
+  "description": "Consultez le menu et commandez directement depuis votre table.",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

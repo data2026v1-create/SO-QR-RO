@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestion des Commandes Restaurant &amp; Salon de Thé Pro</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14302A">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  body{ background:var(--pine); color:var(--paper-2); min-height:100dvh; display:flex; flex-direction:column; }
+  .hero{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 20px; gap:16px; }
+  .hero .eyebrow{ color:var(--brass); }
+  .hero h1{ color:var(--paper-2); font-size:2rem; max-width:560px; }
+  .hero p{ color:#C9D2C9; max-width:480px; }
+  .cta{ margin-top:10px; }
+  .staff{ padding:22px 20px 34px; text-align:center; border-top:1px solid var(--line-dark); }
+  .staff .eyebrow{ color:var(--brass); display:block; margin-bottom:12px; }
+  .staff-links{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .staff-links a{ font-size:.82rem; color:#C9D2C9; text-decoration:none; border:1px solid var(--line-dark); padding:8px 14px; border-radius:999px; }
+  .staff-links a:hover{ border-color:var(--brass); color:var(--brass); }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <span class="eyebrow" id="hero-name">Gestion des Commandes Pro</span>
+    <h1>Scannez le QR code sur votre table pour consulter le menu et commander.</h1>
+    <p>Aucune application à installer. Sélectionnez vos plats, ajoutez un commentaire, et votre commande part directement en cuisine.</p>
+    <a class="btn btn-brass cta" href="menu.html">Voir le menu</a>
+  </div>
+  <div class="staff">
+    <span class="eyebrow">Accès équipe (code requis)</span>
+    <div class="staff-links">
+      <a href="cuisine.html">🍳 Cuisine</a>
+      <a href="serveur.html">🧑‍🍳 Service en salle</a>
+      <a href="caisse.html">💶 Caisse</a>
+      <a href="admin.html">⚙️ Administration</a>
+    </div>
+  </div>
+
+<script src="assets/js/config.js"></script>
+<script>
+  // Un QR peut aussi pointer directement ici avec ?table=N : on redirige vers le menu.
+  const table = new URLSearchParams(location.search).get("table");
+  if (table) location.replace("menu.html?table=" + encodeURIComponent(table));
+  if (window.APP_CONFIG?.RESTAURANT_NOM) document.getElementById("hero-name").textContent = window.APP_CONFIG.RESTAURANT_NOM;
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

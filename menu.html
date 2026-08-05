@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu — Commander à table</title>
+<meta name="description" content="Consultez le menu et commandez directement depuis votre table.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14302A">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .top-banner{ width:100%; max-height:180px; object-fit:cover; }
+  header.brand{
+    display:flex; align-items:center; gap:14px; padding:18px 20px 14px;
+    background:var(--pine); color:var(--paper-2);
+  }
+  header.brand img.logo{ width:46px; height:46px; border-radius:12px; object-fit:cover; background:#fff; }
+  header.brand h1{ font-size:1.15rem; color:var(--paper-2); margin:0; }
+  header.brand p{ margin:2px 0 0; font-size:.8rem; color:var(--brass); font-family:var(--font-mono); }
+
+  .table-select{ min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; padding:24px; background:var(--pine); color:var(--paper-2); text-align:center; }
+  .table-grid{ display:grid; grid-template-columns:repeat(4,64px); gap:12px; }
+  .table-btn{ width:64px; height:64px; border-radius:16px; border:1px solid var(--line-dark); background:rgba(255,255,255,.06); color:var(--paper-2); font-family:var(--font-mono); font-weight:700; font-size:1.05rem; cursor:pointer; }
+  .table-btn:hover{ background:var(--brass); color:var(--pine); }
+
+  .cats{ position:sticky; top:0; z-index:20; background:var(--paper); display:flex; gap:8px; padding:12px 16px; overflow-x:auto; border-bottom:1px solid var(--line); scrollbar-width:none; }
+  .cats::-webkit-scrollbar{ display:none; }
+  .cat-pill{ flex-shrink:0; padding:8px 16px; border-radius:999px; border:1px solid var(--line); background:var(--paper-2); font-size:.85rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .cat-pill.active{ background:var(--pine); color:var(--paper-2); border-color:var(--pine); }
+
+  main{ padding:18px 16px 140px; max-width:720px; margin:0 auto; }
+  .cat-title{ margin:26px 0 12px; font-size:1.15rem; }
+  .cat-title:first-of-type{ margin-top:6px; }
+  .dish{ display:flex; gap:14px; padding:14px; margin-bottom:12px; align-items:center; }
+  .dish img{ width:84px; height:84px; border-radius:var(--r-sm); object-fit:cover; background:var(--line); flex-shrink:0; }
+  .dish-info{ flex:1; min-width:0; }
+  .dish-info h3{ font-size:1rem; margin:0 0 3px; }
+  .dish-info p{ margin:0 0 6px; font-size:.82rem; color:var(--ash); overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .dish-price{ font-family:var(--font-mono); font-weight:700; color:var(--brass-dark); }
+  .stepper{ display:flex; align-items:center; gap:10px; flex-shrink:0; }
+  .stepper button{ width:32px; height:32px; border-radius:50%; border:1.5px solid var(--pine); background:var(--paper-2); font-size:1.1rem; font-weight:700; cursor:pointer; line-height:1; }
+  .stepper button:active{ background:var(--pine); color:#fff; }
+  .stepper span{ min-width:18px; text-align:center; font-family:var(--font-mono); font-weight:700; }
+
+  .cart-bar{ position:fixed; left:16px; right:16px; bottom:calc(16px + var(--safe-bottom)); z-index:40; background:var(--pine); color:var(--paper-2); border-radius:999px; padding:8px 8px 8px 20px; display:flex; align-items:center; justify-content:space-between; box-shadow:var(--shadow-2); transform:translateY(140%); transition:transform .25s ease; }
+  .cart-bar.show{ transform:translateY(0); }
+  .cart-bar .info{ font-size:.9rem; font-weight:700; }
+  .cart-bar .info small{ display:block; font-family:var(--font-mono); color:var(--brass); font-weight:600; font-size:.75rem; }
+
+  .sheet-overlay{ position:fixed; inset:0; background:rgba(20,48,42,.55); z-index:60; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .sheet-overlay.show{ opacity:1; pointer-events:auto; }
+  .sheet{ position:fixed; left:0; right:0; bottom:0; z-index:70; background:var(--paper-2); border-radius:24px 24px 0 0; max-height:86dvh; display:flex; flex-direction:column; transform:translateY(100%); transition:transform .28s cubic-bezier(.2,.9,.3,1); padding-bottom:var(--safe-bottom); }
+  .sheet.show{ transform:translateY(0); }
+  .sheet-handle{ width:40px; height:4px; background:var(--line); border-radius:99px; margin:10px auto; }
+  .sheet-head{ display:flex; align-items:center; justify-content:space-between; padding:0 20px 10px; border-bottom:1px solid var(--line); }
+  .sheet-body{ overflow-y:auto; padding:14px 20px; flex:1; }
+  .cart-line{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px dashed var(--line); }
+  .cart-line .grow{ flex:1; }
+  .cart-line h4{ margin:0; font-size:.92rem; }
+  .cart-line .sub{ font-family:var(--font-mono); font-size:.78rem; color:var(--ash); }
+  textarea#comment{ width:100%; margin-top:14px; border:1px solid var(--line); border-radius:var(--r-sm); padding:10px; font-family:var(--font-body); resize:vertical; min-height:60px; background:var(--paper); }
+  .sheet-foot{ padding:14px 20px; border-top:1px solid var(--line); background:var(--paper-2); }
+  .total-row{ display:flex; justify-content:space-between; font-weight:800; font-size:1.05rem; margin-bottom:12px; }
+
+  .confirm{ min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; }
+  .confirm .badge{ font-size:.85rem; padding:8px 16px; }
+  .confirm .order-id{ font-family:var(--font-mono); font-size:1.4rem; letter-spacing:.03em; }
+
+  .bottom-banner{ width:100%; max-height:160px; object-fit:cover; }
+  .empty-hint{ text-align:center; color:var(--ash); padding:30px 0; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script>
+const app = document.getElementById("app");
+const params = new URLSearchParams(location.search);
+let table = params.get("table");
+let style = {};
+let menu = [];
+let cart = {}; // { id: {..dish, qty} }  — en mémoire, propre à la session d'onglet
+
+init();
+
+async function init() {
+  renderLoading();
+  try {
+    const [styleRes, menuRes] = await Promise.all([Api.get("getStyle"), Api.get("getMenu")]);
+    style = styleRes.data || {};
+    menu = menuRes.data || [];
+    applyBrandColors();
+    if (!table) renderTableSelect();
+    else renderMenu();
+  } catch (e) {
+    app.innerHTML = `<div class="empty-hint" style="padding-top:60px">Impossible de charger le menu.<br>${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function applyBrandColors() {
+  if (style.CouleurPrimaire) document.documentElement.style.setProperty("--pine", style.CouleurPrimaire);
+  if (style.CouleurAccent) document.documentElement.style.setProperty("--brass", style.CouleurAccent);
+  if (style.NomEtablissement) document.title = style.NomEtablissement + " — Menu";
+}
+
+function renderLoading() {
+  app.innerHTML = `<div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;"><div class="spinner"></div></div>`;
+}
+
+/* ---------- Sélection manuelle de table (si pas de QR / pas de ?table=) ---------- */
+function renderTableSelect() {
+  const n = Number(style.NbTables) || window.APP_CONFIG.NB_TABLES_DEFAUT || 20;
+  let btns = "";
+  for (let i = 1; i <= n; i++) btns += `<button class="table-btn" data-t="${i}">${i}</button>`;
+  app.innerHTML = `
+    <div class="table-select">
+      <div class="eyebrow" style="color:var(--brass)">${escapeHtml(style.NomEtablissement || "")}</div>
+      <h1 style="color:var(--paper-2)">Quelle est votre table ?</h1>
+      <div class="table-grid">${btns}</div>
+    </div>`;
+  app.querySelectorAll(".table-btn").forEach(b => b.addEventListener("click", () => {
+    table = b.dataset.t;
+    const url = new URL(location.href);
+    url.searchParams.set("table", table);
+    history.replaceState({}, "", url);
+    renderMenu();
+  }));
+}
+
+/* ---------- Menu principal ---------- */
+function renderMenu() {
+  const categories = [...new Set(menu.map(d => d.Categorie || "Autres"))];
+
+  app.innerHTML = `
+    ${style.BanniereHautURL ? `<img class="top-banner" src="${escapeAttr(style.BanniereHautURL)}" alt="">` : ""}
+    <header class="brand">
+      ${style.LogoURL ? `<img class="logo" src="${escapeAttr(style.LogoURL)}" alt="Logo">` : `<div class="table-chip">${escapeHtml((style.NomEtablissement||"R")[0])}</div>`}
+      <div style="flex:1">
+        <h1>${escapeHtml(style.NomEtablissement || "Menu")}</h1>
+        <p>${escapeHtml(style.TexteAccueil || "Composez votre commande")}</p>
+      </div>
+      <div class="table-chip" title="Votre table">${escapeHtml(table)}</div>
+    </header>
+    <nav class="cats" id="cats"></nav>
+    <main id="dishes"></main>
+    ${style.BanniereBasURL ? `<img class="bottom-banner" src="${escapeAttr(style.BanniereBasURL)}" alt="">` : ""}
+    <div class="cart-bar" id="cart-bar">
+      <div class="info"><small id="cart-count">0 article</small>${formatMoney(0)}</div>
+      <button class="btn btn-brass" id="open-cart">Voir le panier</button>
+    </div>
+  `;
+
+  const catsEl = document.getElementById("cats");
+  const dishesEl = document.getElementById("dishes");
+  catsEl.innerHTML = categories.map((c, i) => `<button class="cat-pill${i===0?" active":""}" data-cat="${escapeAttr(c)}">${escapeHtml(c)}</button>`).join("");
+
+  categories.forEach(cat => {
+    const bloc = document.createElement("div");
+    bloc.id = "cat-" + slug(cat);
+    bloc.innerHTML = `<h2 class="cat-title">${escapeHtml(cat)}</h2>` +
+      menu.filter(d => (d.Categorie || "Autres") === cat).map(dishCardHtml).join("");
+    dishesEl.appendChild(bloc);
+  });
+
+  catsEl.querySelectorAll(".cat-pill").forEach(p => p.addEventListener("click", () => {
+    catsEl.querySelectorAll(".cat-pill").forEach(x => x.classList.remove("active"));
+    p.classList.add("active");
+    document.getElementById("cat-" + slug(p.dataset.cat)).scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+
+  dishesEl.querySelectorAll("[data-plus]").forEach(b => b.addEventListener("click", () => changeQty(b.dataset.plus, +1)));
+  dishesEl.querySelectorAll("[data-minus]").forEach(b => b.addEventListener("click", () => changeQty(b.dataset.minus, -1)));
+
+  document.getElementById("open-cart").addEventListener("click", openCart);
+  updateCartBar();
+}
+
+function dishCardHtml(d) {
+  const qty = cart[d.ID] ? cart[d.ID].qty : 0;
+  return `
+    <div class="card ticket dish">
+      <img src="${d.ImageURL ? escapeAttr(d.ImageURL) : ''}" alt="${escapeAttr(d.Nom)}" onerror="this.style.visibility='hidden'">
+      <div class="dish-info">
+        <h3>${escapeHtml(d.Nom)}</h3>
+        <p>${escapeHtml(d.Description || "")}</p>
+        <span class="dish-price">${formatMoney(d.Prix)}</span>
+      </div>
+      <div class="stepper">
+        <button data-minus="${d.ID}" aria-label="Retirer un ${escapeAttr(d.Nom)}">−</button>
+        <span id="qty-${d.ID}">${qty}</span>
+        <button data-plus="${d.ID}" aria-label="Ajouter un ${escapeAttr(d.Nom)}">+</button>
+      </div>
+    </div>`;
+}
+
+function changeQty(id, delta) {
+  const dish = menu.find(d => String(d.ID) === String(id));
+  if (!dish) return;
+  const current = cart[id] ? cart[id].qty : 0;
+  const next = Math.max(0, current + delta);
+  if (next === 0) delete cart[id];
+  else cart[id] = { id, nom: dish.Nom, prix: Number(dish.Prix), qty: next };
+  const span = document.getElementById("qty-" + id);
+  if (span) span.textContent = next;
+  updateCartBar();
+  if (document.getElementById("sheet")) renderCartSheetBody();
+}
+
+function cartTotal() { return Object.values(cart).reduce((s, l) => s + l.prix * l.qty, 0); }
+function cartCount() { return Object.values(cart).reduce((s, l) => s + l.qty, 0); }
+
+function updateCartBar() {
+  const bar = document.getElementById("cart-bar");
+  if (!bar) return;
+  const n = cartCount();
+  bar.classList.toggle("show", n > 0);
+  bar.querySelector("#cart-count").textContent = n + (n > 1 ? " articles" : " article");
+  bar.querySelector(".info").lastChild.textContent = formatMoney(cartTotal());
+}
+
+/* ---------- Panier (sheet) ---------- */
+function openCart() {
+  const overlay = document.createElement("div");
+  overlay.className = "sheet-overlay";
+  overlay.id = "sheet-overlay";
+  const sheet = document.createElement("div");
+  sheet.className = "sheet";
+  sheet.id = "sheet";
+  sheet.innerHTML = `
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><h3>Votre panier</h3><button class="btn btn-ghost" id="close-cart">Fermer</button></div>
+    <div class="sheet-body" id="sheet-body"></div>
+    <div class="sheet-foot">
+      <div class="total-row"><span>Total</span><span id="sheet-total">${formatMoney(cartTotal())}</span></div>
+      <button class="btn btn-primary" id="send-order" style="width:100%">Envoyer la commande</button>
+    </div>`;
+  document.body.append(overlay, sheet);
+  requestAnimationFrame(() => { overlay.classList.add("show"); sheet.classList.add("show"); });
+  overlay.addEventListener("click", closeCart);
+  document.getElementById("close-cart").addEventListener("click", closeCart);
+  document.getElementById("send-order").addEventListener("click", sendOrder);
+  renderCartSheetBody();
+}
+
+function renderCartSheetBody() {
+  const body = document.getElementById("sheet-body");
+  if (!body) return;
+  const lines = Object.values(cart);
+  body.innerHTML = lines.length ? lines.map(l => `
+    <div class="cart-line">
+      <div class="grow"><h4>${escapeHtml(l.nom)}</h4><div class="sub">${formatMoney(l.prix)} × ${l.qty}</div></div>
+      <div class="stepper">
+        <button data-minus="${l.id}">−</button><span>${l.qty}</span><button data-plus="${l.id}">+</button>
+      </div>
+    </div>`).join("") + `<textarea id="comment" placeholder="Un commentaire pour la cuisine ? (allergie, cuisson, sans oignon...)"></textarea>`
+    : `<p class="empty-hint">Panier vide — ajoutez des plats depuis le menu.</p>`;
+
+  body.querySelectorAll("[data-plus]").forEach(b => b.addEventListener("click", () => { changeQty(b.dataset.plus, +1); syncSheetTotal(); }));
+  body.querySelectorAll("[data-minus]").forEach(b => b.addEventListener("click", () => { changeQty(b.dataset.minus, -1); syncSheetTotal(); }));
+  syncSheetTotal();
+}
+function syncSheetTotal() {
+  const t = document.getElementById("sheet-total");
+  if (t) t.textContent = formatMoney(cartTotal());
+  const btn = document.getElementById("send-order");
+  if (btn) btn.disabled = cartCount() === 0;
+}
+
+function closeCart() {
+  document.getElementById("sheet-overlay")?.classList.remove("show");
+  document.getElementById("sheet")?.classList.remove("show");
+  setTimeout(() => { document.getElementById("sheet-overlay")?.remove(); document.getElementById("sheet")?.remove(); }, 250);
+}
+
+async function sendOrder() {
+  const btn = document.getElementById("send-order");
+  const commentaire = document.getElementById("comment")?.value || "";
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner" style="width:16px;height:16px;border-width:2px;border-color:#fff;border-top-color:transparent"></div>`;
+  try {
+    const res = await Api.post("submitOrder", {
+      table,
+      items: Object.values(cart).map(l => ({ id: l.id, nom: l.nom, prix: l.prix, qty: l.qty })),
+      commentaire
+    });
+    renderConfirmation(res.data.orderId);
+    cart = {};
+  } catch (e) {
+    showToast(e.message || "Erreur lors de l'envoi", "error");
+    btn.disabled = false;
+    btn.textContent = "Envoyer la commande";
+  }
+}
+
+function renderConfirmation(orderId) {
+  app.innerHTML = `
+    <div class="confirm">
+      <div class="badge badge-recue">Commande envoyée</div>
+      <h1>Merci !</h1>
+      <p>Votre commande a été transmise en cuisine. Le serveur vous l'apportera à table dès qu'elle sera prête.</p>
+      <div class="order-id">${escapeHtml(orderId)}</div>
+      <div class="table-chip" style="margin-top:6px">${escapeHtml(table)}</div>
+      <button class="btn btn-ghost" style="margin-top:20px" id="new-order">Commander autre chose</button>
+    </div>`;
+  document.getElementById("new-order").addEventListener("click", renderMenu);
+}
+
+/* ---------- Utils ---------- */
+function slug(s){ return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-"); }
+function escapeHtml(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function escapeAttr(s){ return escapeHtml(s); }
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>

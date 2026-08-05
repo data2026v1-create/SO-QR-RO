@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Administration — Menu, Tables, Style & KPI</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  header.bar{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px; background:var(--pine); color:var(--paper-2); position:sticky; top:0; z-index:30; flex-wrap:wrap; gap:10px; }
+  header.bar h1{ color:var(--paper-2); font-size:1.05rem; margin:0; }
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tab-btn{ padding:8px 14px; border-radius:999px; border:1px solid var(--line-dark); background:rgba(255,255,255,.06); color:var(--paper-2); font-weight:700; font-size:.85rem; cursor:pointer; }
+  .tab-btn.active{ background:var(--brass); color:var(--pine); border-color:var(--brass); }
+  main{ padding:22px; max-width:1080px; margin:0 auto; }
+  .panel{ display:none; } .panel.active{ display:block; }
+  .row{ display:flex; gap:16px; flex-wrap:wrap; }
+  .field{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; flex:1; min-width:180px; }
+  .field label{ font-size:.78rem; font-weight:700; color:var(--ash); text-transform:uppercase; letter-spacing:.03em; }
+  .field input[type=text], .field input[type=number], .field textarea, .field select{
+    border:1px solid var(--line); border-radius:var(--r-sm); padding:10px 12px; font-family:inherit; background:var(--paper-2);
+  }
+  .field textarea{ min-height:70px; resize:vertical; }
+  .field input[type=color]{ width:56px; height:40px; border:1px solid var(--line); border-radius:8px; background:none; }
+
+  .dish-row{ display:flex; align-items:center; gap:14px; padding:12px 16px; margin-bottom:10px; }
+  .dish-row img{ width:56px; height:56px; border-radius:var(--r-sm); object-fit:cover; background:var(--line); }
+  .dish-row .grow{ flex:1; min-width:0; }
+  .dish-row .grow h4{ margin:0; font-size:.95rem; }
+  .dish-row .grow small{ color:var(--ash); font-family:var(--font-mono); }
+  .cat-heading{ margin:22px 0 10px; }
+
+  .modal-overlay{ position:fixed; inset:0; background:rgba(20,48,42,.55); display:none; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  .modal-overlay.show{ display:flex; }
+  .modal{ background:var(--paper-2); border-radius:var(--r-lg); padding:24px; width:100%; max-width:520px; max-height:88vh; overflow-y:auto; }
+  .modal h3{ margin-top:0; }
+  .upload-box{ border:1.5px dashed var(--line); border-radius:var(--r-sm); padding:16px; text-align:center; cursor:pointer; position:relative; }
+  .upload-box img{ max-height:110px; margin:0 auto 8px; border-radius:8px; }
+  .upload-box input[type=file]{ position:absolute; inset:0; opacity:0; cursor:pointer; }
+
+  .table-link-row{ display:flex; align-items:center; gap:12px; padding:10px 14px; margin-bottom:8px; }
+  .table-link-row code{ flex:1; font-size:.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .kpi-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:24px; }
+  .kpi-card{ padding:18px; }
+  .kpi-card .eyebrow{ display:block; margin-bottom:6px; }
+  .kpi-card .val{ font-family:var(--font-display); font-size:1.7rem; font-weight:700; color:var(--pine); }
+  .bar-row{ display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .bar-row .lbl{ width:130px; font-size:.85rem; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar-track{ flex:1; height:10px; background:var(--line); border-radius:99px; overflow:hidden; }
+  .bar-fill{ height:100%; background:var(--brass); }
+  .bar-val{ font-family:var(--font-mono); font-size:.78rem; width:60px; text-align:right; flex-shrink:0; }
+  .period-select{ display:flex; gap:6px; margin-bottom:18px; }
+  .period-select button{ padding:8px 16px; border-radius:999px; border:1.5px solid var(--line); background:var(--paper-2); font-weight:700; cursor:pointer; }
+  .period-select button.active{ background:var(--pine); color:var(--paper-2); border-color:var(--pine); }
+</style>
+</head>
+<body>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script>
+PinGate.protect({ role: "admin", title: "Administration", onSuccess: boot });
+
+let menu = [];
+let style = {};
+let currentTab = "menu";
+
+async function boot() {
+  document.body.innerHTML = `
+    <header class="bar">
+      <h1>⚙️ Administration</h1>
+      <div class="tabs" id="tabs">
+        <button class="tab-btn" data-tab="menu">Menu</button>
+        <button class="tab-btn" data-tab="tables">Tables &amp; QR</button>
+        <button class="tab-btn" data-tab="style">Style</button>
+        <button class="tab-btn" data-tab="kpi">KPI</button>
+      </div>
+      <button class="btn btn-ghost" id="logout" style="color:var(--paper-2);border-color:var(--line-dark)">Déconnexion</button>
+    </header>
+    <main>
+      <div class="panel" id="panel-menu"></div>
+      <div class="panel" id="panel-tables"></div>
+      <div class="panel" id="panel-style"></div>
+      <div class="panel" id="panel-kpi"></div>
+    </main>
+    <div class="modal-overlay" id="modal-overlay"><div class="modal" id="modal"></div></div>
+  `;
+  document.getElementById("logout").addEventListener("click", () => PinGate.logout("admin"));
+  document.getElementById("tabs").addEventListener("click", e => {
+    const b = e.target.closest(".tab-btn"); if (!b) return;
+    switchTab(b.dataset.tab);
+  });
+  document.getElementById("modal-overlay").addEventListener("click", e => { if (e.target.id === "modal-overlay") closeModal(); });
+
+  await loadAll();
+  switchTab("menu");
+}
+
+async function loadAll() {
+  const [menuRes, styleRes] = await Promise.all([Api.get("getMenu"), Api.get("getStyle")]);
+  menu = menuRes.data || [];
+  style = styleRes.data || {};
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("panel-" + tab).classList.add("active");
+  if (tab === "menu") renderMenuPanel();
+  if (tab === "tables") renderTablesPanel();
+  if (tab === "style") renderStylePanel();
+  if (tab === "kpi") renderKpiPanel();
+}
+
+/* ================= ONGLET MENU ================= */
+function renderMenuPanel() {
+  const p = document.getElementById("panel-menu");
+  const categories = [...new Set(menu.map(d => d.Categorie || "Autres"))];
+  p.innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">Plats du menu</h2>
+      <button class="btn btn-primary" id="add-dish">+ Ajouter un plat</button>
+    </div>
+    ${categories.map(cat => `
+      <h3 class="cat-heading">${escapeHtml(cat)}</h3>
+      ${menu.filter(d => (d.Categorie||"Autres")===cat).map(dishRow).join("")}
+    `).join("") || `<p class="empty-hint">Aucun plat pour l'instant.</p>`}
+  `;
+  p.querySelector("#add-dish").addEventListener("click", () => openDishModal(null));
+  p.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => openDishModal(menu.find(d => d.ID === b.dataset.edit))));
+  p.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteDish(b.dataset.del)));
+}
+
+function dishRow(d) {
+  return `
+    <div class="card dish-row">
+      <img src="${d.ImageURL ? escapeAttr(d.ImageURL) : ''}" alt="">
+      <div class="grow"><h4>${escapeHtml(d.Nom)}</h4><small>${formatMoney(d.Prix)} · ${String(d.Disponible).toUpperCase()==='FALSE' ? 'Masqué' : 'Visible'}</small></div>
+      <button class="btn btn-ghost" data-edit="${d.ID}">Modifier</button>
+      <button class="btn btn-danger" data-del="${d.ID}">Supprimer</button>
+    </div>`;
+}
+
+function openDishModal(dish) {
+  const modal = document.getElementById("modal");
+  let newImageBase64 = null, newImageMime = null;
+  modal.innerHTML = `
+    <h3>${dish ? "Modifier le plat" : "Nouveau plat"}</h3>
+    <div class="upload-box" id="upload-box">
+      <img id="preview-img" src="${dish && dish.ImageURL ? escapeAttr(dish.ImageURL) : ''}" style="${dish && dish.ImageURL ? '' : 'display:none'}">
+      <div id="upload-hint">📷 Choisir une photo (galerie ou appareil photo)</div>
+      <input type="file" accept="image/*" capture="environment" id="file-input">
+    </div>
+    <div class="field"><label>Catégorie</label><input type="text" id="f-cat" value="${dish ? escapeAttr(dish.Categorie) : ''}" placeholder="Ex : Plats chauds"></div>
+    <div class="field"><label>Nom du plat</label><input type="text" id="f-nom" value="${dish ? escapeAttr(dish.Nom) : ''}"></div>
+    <div class="field"><label>Description</label><textarea id="f-desc">${dish ? escapeHtml(dish.Description) : ''}</textarea></div>
+    <div class="row">
+      <div class="field"><label>Prix</label><input type="number" step="0.01" id="f-prix" value="${dish ? dish.Prix : ''}"></div>
+      <div class="field"><label>Ordre d'affichage</label><input type="number" id="f-ordre" value="${dish ? dish.Ordre : 99}"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+      <input type="checkbox" id="f-dispo" ${!dish || String(dish.Disponible).toUpperCase()!=='FALSE' ? 'checked' : ''}> Visible sur le menu client
+    </label>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn btn-ghost" id="cancel-modal">Annuler</button>
+      <button class="btn btn-primary" id="save-dish">Enregistrer</button>
+    </div>
+  `;
+  document.getElementById("file-input").addEventListener("change", async e => {
+    const file = e.target.files[0]; if (!file) return;
+    newImageMime = file.type;
+    newImageBase64 = await fileToBase64(file);
+    const prev = document.getElementById("preview-img");
+    prev.src = URL.createObjectURL(file); prev.style.display = "block";
+    document.getElementById("upload-hint").textContent = "Photo sélectionnée ✓";
+  });
+  document.getElementById("cancel-modal").addEventListener("click", closeModal);
+  document.getElementById("save-dish").addEventListener("click", async () => {
+    const btn = document.getElementById("save-dish");
+    btn.disabled = true; btn.textContent = "Enregistrement…";
+    try {
+      let imageURL = dish ? dish.ImageURL : "";
+      if (newImageBase64) {
+        const up = await Api.post("uploadImage", { base64: newImageBase64, mimeType: newImageMime, filename: "plat_" + Date.now() + ".jpg", token: PinGate.token("admin") });
+        imageURL = up.data.url;
+      }
+      const payload = {
+        categorie: val("f-cat"), nom: val("f-nom"), description: val("f-desc"),
+        prix: Number(val("f-prix")) || 0, ordre: Number(val("f-ordre")) || 99,
+        disponible: document.getElementById("f-dispo").checked, imageURL,
+        token: PinGate.token("admin")
+      };
+      if (dish) { payload.id = dish.ID; await Api.post("updateDish", payload); }
+      else { await Api.post("addDish", payload); }
+      showToast("Plat enregistré");
+      closeModal();
+      await loadAll(); renderMenuPanel();
+    } catch (e) { showToast(e.message, "error"); btn.disabled = false; btn.textContent = "Enregistrer"; }
+  });
+  document.getElementById("modal-overlay").classList.add("show");
+}
+
+async function deleteDish(id) {
+  if (!confirm("Supprimer ce plat du menu ?")) return;
+  try {
+    await Api.post("deleteDish", { id, token: PinGate.token("admin") });
+    showToast("Plat supprimé");
+    await loadAll(); renderMenuPanel();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+function closeModal() { document.getElementById("modal-overlay").classList.remove("show"); }
+
+/* ================= ONGLET TABLES & QR ================= */
+function renderTablesPanel() {
+  const p = document.getElementById("panel-tables");
+  const n = Number(style.NbTables) || 20;
+  const base = location.href.replace(/admin\.html.*$/, "");
+  let rows = "";
+  for (let i = 1; i <= n; i++) {
+    const link = `${base}menu.html?table=${i}`;
+    rows += `<div class="card table-link-row"><div class="table-chip">${i}</div><code>${escapeHtml(link)}</code><button class="btn btn-ghost" data-copy="${escapeAttr(link)}">Copier</button></div>`;
+  }
+  p.innerHTML = `
+    <h2>Liens de menu par table</h2>
+    <p style="color:var(--ash)">Vos QR codes pointent chacun vers un de ces liens. Ouvrez le lien correspondant dans votre générateur de QR pour chaque table.</p>
+    <div class="row" style="align-items:flex-end;max-width:320px">
+      <div class="field"><label>Nombre de tables</label><input type="number" id="nb-tables" value="${n}"></div>
+      <button class="btn btn-primary" id="save-nb" style="height:44px">Mettre à jour</button>
+    </div>
+    <div style="margin-top:18px">${rows}</div>
+  `;
+  p.querySelector("#save-nb").addEventListener("click", async () => {
+    try {
+      await Api.post("updateStyle", { style: { NbTables: Number(val("nb-tables")) || 20 }, token: PinGate.token("admin") });
+      showToast("Nombre de tables mis à jour");
+      await loadAll(); renderTablesPanel();
+    } catch (e) { showToast(e.message, "error"); }
+  });
+  p.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => {
+    navigator.clipboard?.writeText(b.dataset.copy);
+    showToast("Lien copié");
+  }));
+}
+
+/* ================= ONGLET STYLE ================= */
+function renderStylePanel() {
+  const p = document.getElementById("panel-style");
+  p.innerHTML = `
+    <h2>Personnalisation du menu client</h2>
+    <div class="row">
+      <div class="field"><label>Nom de l'établissement</label><input type="text" id="s-nom" value="${escapeAttr(style.NomEtablissement||'')}"></div>
+      <div class="field"><label>Texte d'accueil</label><input type="text" id="s-texte" value="${escapeAttr(style.TexteAccueil||'')}"></div>
+    </div>
+    <div class="row">
+      <div class="field" style="max-width:140px"><label>Couleur principale</label><input type="color" id="s-couleur1" value="${style.CouleurPrimaire||'#14302A'}"></div>
+      <div class="field" style="max-width:140px"><label>Couleur d'accent</label><input type="color" id="s-couleur2" value="${style.CouleurAccent||'#C79A46'}"></div>
+    </div>
+    <div class="row">
+      ${imageField("logo", "Logo", style.LogoURL)}
+      ${imageField("banniereHaut", "Bannière — haut de page", style.BanniereHautURL)}
+      ${imageField("banniereBas", "Bannière — bas de page", style.BanniereBasURL)}
+    </div>
+    <button class="btn btn-primary" id="save-style">Enregistrer le style</button>
+  `;
+  ["logo","banniereHaut","banniereBas"].forEach(key => {
+    document.getElementById("file-"+key).addEventListener("change", async e => {
+      const file = e.target.files[0]; if (!file) return;
+      const b64 = await fileToBase64(file);
+      const up = await Api.post("uploadImage", { base64: b64, mimeType: file.type, filename: key+"_"+Date.now()+".jpg", token: PinGate.token("admin") });
+      document.getElementById("img-"+key).src = up.data.url;
+      document.getElementById("img-"+key).style.display = "block";
+      document.getElementById("field-"+key).dataset.url = up.data.url;
+      showToast("Image téléversée");
+    });
+  });
+  document.getElementById("save-style").addEventListener("click", async () => {
+    try {
+      const s = {
+        NomEtablissement: val("s-nom"), TexteAccueil: val("s-texte"),
+        CouleurPrimaire: val("s-couleur1"), CouleurAccent: val("s-couleur2"),
+        LogoURL: document.getElementById("field-logo").dataset.url ?? style.LogoURL ?? "",
+        BanniereHautURL: document.getElementById("field-banniereHaut").dataset.url ?? style.BanniereHautURL ?? "",
+        BanniereBasURL: document.getElementById("field-banniereBas").dataset.url ?? style.BanniereBasURL ?? ""
+      };
+      await Api.post("updateStyle", { style: s, token: PinGate.token("admin") });
+      showToast("Style enregistré");
+      await loadAll();
+    } catch (e) { showToast(e.message, "error"); }
+  });
+}
+
+function imageField(key, label, url) {
+  return `
+    <div class="field" id="field-${key}" data-url="${url ? escapeAttr(url) : ''}">
+      <label>${label}</label>
+      <div class="upload-box">
+        <img id="img-${key}" src="${url ? escapeAttr(url) : ''}" style="${url ? '' : 'display:none'}">
+        <div>📷 Choisir une image</div>
+        <input type="file" accept="image/*" id="file-${key}">
+      </div>
+    </div>`;
+}
+
+/* ================= ONGLET KPI ================= */
+async function renderKpiPanel(periode = "jour") {
+  const p = document.getElementById("panel-kpi");
+  p.innerHTML = `
+    <h2>Indicateurs clés</h2>
+    <div class="period-select" id="period-select">
+      ${[["jour","Jour"],["semaine","Semaine"],["mois","Mois"],["annee","Année"]].map(([v,l]) =>
+        `<button data-p="${v}" class="${v===periode?'active':''}">${l}</button>`).join("")}
+    </div>
+    <div id="kpi-content"><div class="spinner"></div></div>
+  `;
+  p.querySelectorAll("#period-select button").forEach(b => b.addEventListener("click", () => renderKpiPanel(b.dataset.p)));
+
+  try {
+    const res = await Api.get("getKPI", { periode, token: PinGate.token("admin") });
+    const k = res.data;
+    const maxPlat = Math.max(1, ...k.topPlats.map(t => t.qty));
+    const maxPay = Math.max(1, ...Object.values(k.parPaiement));
+    document.getElementById("kpi-content").innerHTML = `
+      <div class="kpi-grid">
+        <div class="card kpi-card"><span class="eyebrow">Commandes</span><div class="val">${k.nbCommandes}</div></div>
+        <div class="card kpi-card"><span class="eyebrow">Chiffre d'affaires</span><div class="val">${formatMoney(k.chiffreAffaires)}</div></div>
+        <div class="card kpi-card"><span class="eyebrow">Panier moyen</span><div class="val">${formatMoney(k.panierMoyen)}</div></div>
+        <div class="card kpi-card"><span class="eyebrow">Temps de service moyen</span><div class="val">${k.tempsServiceMoyenMin} min</div></div>
+      </div>
+      <div class="row">
+        <div class="card" style="padding:18px;flex:1;min-width:280px">
+          <h3>Plats les plus vendus</h3>
+          ${k.topPlats.length ? k.topPlats.map(t => `
+            <div class="bar-row"><span class="lbl">${escapeHtml(t.nom)}</span><div class="bar-track"><div class="bar-fill" style="width:${(t.qty/maxPlat*100)}%"></div></div><span class="bar-val">${t.qty}</span></div>
+          `).join("") : `<p class="empty-hint">Pas encore de données.</p>`}
+        </div>
+        <div class="card" style="padding:18px;flex:1;min-width:280px">
+          <h3>Répartition des paiements</h3>
+          ${Object.keys(k.parPaiement).length ? Object.entries(k.parPaiement).map(([m,v]) => `
+            <div class="bar-row"><span class="lbl">${escapeHtml(m)}</span><div class="bar-track"><div class="bar-fill" style="width:${(v/maxPay*100)}%"></div></div><span class="bar-val">${formatMoney(v)}</span></div>
+          `).join("") : `<p class="empty-hint">Pas encore de données.</p>`}
+        </div>
+      </div>
+    `;
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+/* ================= Utils ================= */
+function val(id){ return document.getElementById(id).value; }
+function fileToBase64(file){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function escapeHtml(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function escapeAttr(s){ return escapeHtml(s); }
+</script>
+</body>
+</html>

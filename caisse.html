@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caisse — Paiements</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  header.bar{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px; background:var(--pine); color:var(--paper-2); position:sticky; top:0; z-index:10; }
+  header.bar h1{ color:var(--paper-2); font-size:1.1rem; }
+  main{ padding:18px; display:grid; grid-template-columns:1fr; gap:16px; }
+  @media(min-width:860px){ main{ grid-template-columns: 1.1fr .9fr; align-items:start; } }
+  .list{ display:flex; flex-direction:column; gap:12px; }
+  .order-row{ display:flex; align-items:center; gap:14px; padding:14px 16px; cursor:pointer; }
+  .order-row.active{ outline:2px solid var(--brass); }
+  .order-row .grow{ flex:1; }
+  .order-row .total{ font-family:var(--font-mono); font-weight:700; }
+  .empty-hint{ text-align:center; padding:60px 20px; color:var(--ash); }
+  #detail{ position:sticky; top:78px; }
+  .detail-lines{ list-style:none; margin:14px 0; padding:0; }
+  .detail-lines li{ display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--line); font-size:.92rem; }
+  .pay-modes{ display:flex; gap:8px; margin:14px 0; }
+  .pay-modes button{ flex:1; padding:10px; border-radius:var(--r-sm); border:1.5px solid var(--line); background:var(--paper); font-weight:700; cursor:pointer; }
+  .pay-modes button.active{ background:var(--pine); color:var(--paper-2); border-color:var(--pine); }
+  #ticket-impression{ display:none; }
+  @media print{
+    #ticket-impression{ display:block; font-family:var(--font-mono); font-size:12px; padding:6px; }
+    #ticket-impression h3{ text-align:center; }
+    #ticket-impression .l{ display:flex; justify-content:space-between; }
+    #ticket-impression hr{ border:none; border-top:1px dashed #000; }
+  }
+</style>
+</head>
+<body>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script>
+PinGate.protect({ role: "caisse", title: "Caisse", onSuccess: boot });
+let orders = [];
+let selected = null;
+let modePaiement = "Espèces";
+
+function boot() {
+  document.body.innerHTML = `
+    <header class="bar"><h1>💶 Caisse — encaissement</h1>
+      <button class="btn btn-ghost" id="logout" style="color:var(--paper-2);border-color:var(--line-dark)">Déconnexion</button>
+    </header>
+    <main>
+      <div class="list" id="list"><div class="empty-hint">Chargement…</div></div>
+      <div id="detail-wrap"></div>
+    </main>
+    <div id="ticket-impression"></div>
+  `;
+  document.getElementById("logout").addEventListener("click", () => PinGate.logout("caisse"));
+  refresh();
+  setInterval(refresh, 8000);
+}
+
+async function refresh() {
+  try {
+    const res = await Api.get("getOrders", { statuts: "Prête,Servie", token: PinGate.token("caisse") });
+    orders = res.data || [];
+    renderList();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+function renderList() {
+  const list = document.getElementById("list");
+  if (!orders.length) { list.innerHTML = `<div class="empty-hint">Aucune commande à encaisser.</div>`; return; }
+  list.innerHTML = orders.map(o => `
+    <div class="card order-row ${selected && selected.OrderID===o.OrderID ? 'active':''}" data-id="${o.OrderID}">
+      <div class="table-chip">${escapeHtml(o.Table)}</div>
+      <div class="grow">
+        <div style="font-weight:700">${escapeHtml(o.OrderID)}</div>
+        <span class="badge ${o.Statut==='Servie'?'badge-servie':'badge-prete'}">${escapeHtml(o.Statut)}</span>
+      </div>
+      <div class="total">${formatMoney(o.Total)}</div>
+    </div>`).join("");
+  list.querySelectorAll(".order-row").forEach(el => el.addEventListener("click", () => {
+    selected = orders.find(o => o.OrderID === el.dataset.id);
+    renderList(); renderDetail();
+  }));
+}
+
+function renderDetail() {
+  const wrap = document.getElementById("detail-wrap");
+  if (!selected) { wrap.innerHTML = `<div class="card" style="padding:24px"><p class="empty-hint">Sélectionnez une commande pour l'encaisser.</p></div>`; return; }
+  const o = selected;
+  const lines = (o.Items || []).map(it => `<li><span>${it.qty} × ${escapeHtml(it.nom)}</span><span>${formatMoney(it.prix*it.qty)}</span></li>`).join("");
+  wrap.innerHTML = `
+    <div class="card ticket" id="detail" style="padding:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Table ${escapeHtml(o.Table)}</h3>
+        <span class="badge ${o.Statut==='Servie'?'badge-servie':'badge-prete'}">${escapeHtml(o.Statut)}</span>
+      </div>
+      <p class="eyebrow">${escapeHtml(o.OrderID)}</p>
+      <ul class="detail-lines">${lines}</ul>
+      ${o.Commentaire ? `<p style="font-size:.85rem;color:var(--rust)">💬 ${escapeHtml(o.Commentaire)}</p>` : ""}
+      <div class="total-row" style="display:flex;justify-content:space-between;font-weight:800;font-size:1.1rem;margin:10px 0"><span>Total</span><span>${formatMoney(o.Total)}</span></div>
+      <div class="pay-modes" id="pay-modes">
+        ${["Espèces","Carte","Autre"].map(m => `<button data-m="${m}" class="${m===modePaiement?'active':''}">${m}</button>`).join("")}
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-ghost" id="print-btn" style="flex:1">🖨️ Imprimer le ticket</button>
+        <button class="btn btn-primary" id="pay-btn" style="flex:1">Encaisser</button>
+      </div>
+    </div>`;
+  wrap.querySelectorAll("#pay-modes button").forEach(b => b.addEventListener("click", () => { modePaiement = b.dataset.m; renderDetail(); }));
+  document.getElementById("print-btn").addEventListener("click", () => printTicket(o));
+  document.getElementById("pay-btn").addEventListener("click", () => payer(o));
+}
+
+async function payer(o) {
+  try {
+    await Api.post("updateOrderStatus", { orderId: o.OrderID, statut: "Payée", modePaiement, token: PinGate.token("caisse") });
+    showToast("Paiement enregistré — " + modePaiement);
+    printTicket(o);
+    selected = null;
+    refresh();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+function printTicket(o) {
+  const zone = document.getElementById("ticket-impression");
+  const lines = (o.Items || []).map(it => `<div class="l"><span>${it.qty}x ${escapeHtml(it.nom)}</span><span>${formatMoney(it.prix*it.qty)}</span></div>`).join("");
+  zone.innerHTML = `
+    <h3>${escapeHtml(window.APP_CONFIG.RESTAURANT_NOM)}</h3>
+    <div class="l"><span>${escapeHtml(o.OrderID)}</span><span>Table ${escapeHtml(o.Table)}</span></div>
+    <div class="l"><span>${new Date(o.DateHeure).toLocaleString('fr-FR')}</span></div>
+    <hr>${lines}<hr>
+    <div class="l"><b>TOTAL</b><b>${formatMoney(o.Total)}</b></div>
+    <div class="l"><span>Paiement</span><span>${escapeHtml(modePaiement)}</span></div>
+    <p style="text-align:center">Merci de votre visite !</p>`;
+  setTimeout(() => window.print(), 50);
+}
+
+function escapeHtml(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+</script>
+</body>
+</html>

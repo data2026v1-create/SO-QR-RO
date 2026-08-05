@@ -1,0 +1,176 @@
+/* =========================================================================
+   Gestion des Commandes Restaurant & Salon de Thé Pro
+   Design system — "Ticket de cuisine" : encre pin, papier lin, laiton chaud.
+   ========================================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  /* --- Palette --- */
+  --pine:        #14302A;   /* encre principale, quasi noire, verte */
+  --pine-2:      #1E4038;   /* pine plus clair, cartes foncées */
+  --paper:       #F2ECDC;   /* fond lin chaud */
+  --paper-2:     #FBF7EC;   /* fond carte, plus clair que --paper */
+  --brass:       #C79A46;   /* accent laiton — CTA, prix, focus */
+  --brass-dark:  #9C7A34;
+  --rust:        #9C4A32;   /* alerte / urgence, utilisé avec parcimonie */
+  --sage:        #5F7D5B;   /* succès / prêt / payé */
+  --ash:         #6B675C;   /* texte secondaire */
+  --line:        #DCD3B8;   /* séparateurs sur papier clair */
+  --line-dark:   rgba(255,255,255,.14);
+
+  /* --- Typo --- */
+  --font-display: 'Fraunces', 'Iowan Old Style', serif;
+  --font-body:    'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:    'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* --- Rayon / ombre --- */
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --shadow-1: 0 1px 2px rgba(20,48,42,.06), 0 6px 18px rgba(20,48,42,.07);
+  --shadow-2: 0 10px 30px rgba(20,48,42,.16);
+
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0;
+  font-family:var(--font-body);
+  background:var(--paper);
+  color:var(--pine);
+  -webkit-font-smoothing:antialiased;
+  line-height:1.45;
+}
+img{ max-width:100%; display:block; }
+button{ font-family:inherit; }
+a{ color:inherit; }
+h1,h2,h3,h4{ font-family:var(--font-display); margin:0 0 .3em; font-weight:600; letter-spacing:-.01em; }
+
+::selection{ background:var(--brass); color:var(--pine); }
+
+/* Focus visible partout — accessibilité clavier */
+:focus-visible{
+  outline:3px solid var(--brass);
+  outline-offset:2px;
+  border-radius:6px;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
+}
+
+/* --- Utilitaires génériques --- */
+.container{ max-width:1180px; margin:0 auto; padding:0 20px; }
+.eyebrow{
+  font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--brass-dark);
+}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  border:none; border-radius:999px; padding:12px 22px;
+  font-weight:700; font-size:.95rem; cursor:pointer;
+  transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.btn:active{ transform:scale(.97); }
+.btn-primary{ background:var(--pine); color:var(--paper-2); box-shadow:var(--shadow-1); }
+.btn-primary:hover{ background:var(--pine-2); }
+.btn-brass{ background:var(--brass); color:var(--pine); box-shadow:var(--shadow-1); }
+.btn-brass:hover{ background:var(--brass-dark); color:#fff; }
+.btn-ghost{ background:transparent; color:var(--pine); border:1.5px solid var(--line); }
+.btn-ghost:hover{ border-color:var(--pine); }
+.btn-danger{ background:var(--rust); color:#fff; }
+.btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+
+.card{
+  background:var(--paper-2); border-radius:var(--r-md);
+  box-shadow:var(--shadow-1); border:1px solid var(--line);
+}
+
+.badge{
+  font-family:var(--font-mono); font-size:.72rem; letter-spacing:.05em;
+  padding:4px 10px; border-radius:999px; font-weight:600; text-transform:uppercase;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.badge-recue{ background:#EFE3C5; color:#7A5A17; }
+.badge-preparation{ background:#F4DCC7; color:var(--rust); }
+.badge-prete{ background:#DCE8D6; color:var(--sage); }
+.badge-servie{ background:#DCE3E8; color:#3E5866; }
+.badge-payee{ background:#14302A; color:#F2ECDC; }
+
+/* --- "Billet de commande" : signature visuelle du produit ---
+   Bord festonné façon ticket de cuisine, utilisé pour le panier,
+   les tickets caisse imprimés et les cartes de commande cuisine. */
+.ticket{
+  --scallop: 14px;
+  position:relative;
+  background:var(--paper-2);
+  border:1px solid var(--line);
+  box-shadow:var(--shadow-1);
+  padding:20px;
+  mask-image:
+    radial-gradient(circle at var(--scallop) 0, transparent calc(var(--scallop) - 1px), #000 var(--scallop)),
+    radial-gradient(circle at calc(100% - var(--scallop)) 0, transparent calc(var(--scallop) - 1px), #000 var(--scallop));
+  mask-size: calc(2 * var(--scallop)) 100%;
+  mask-repeat: repeat-x;
+  mask-position: 0 0;
+  border-radius:2px 2px 0 0;
+}
+
+/* --- Loader --- */
+.spinner{
+  width:22px; height:22px; border-radius:50%;
+  border:3px solid rgba(20,48,42,.15); border-top-color:var(--pine);
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+/* --- Pastille numéro de table (badge laiton) --- */
+.table-chip{
+  width:38px; height:38px; border-radius:50%;
+  background:var(--pine); color:var(--brass);
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-weight:700; font-size:.95rem;
+  flex-shrink:0;
+}
+
+/* --- PIN pad (écrans cuisine / caisse / admin) --- */
+.pin-screen{
+  min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:22px; background:var(--pine); color:var(--paper-2); padding:24px;
+}
+.pin-dots{ display:flex; gap:12px; }
+.pin-dot{ width:14px; height:14px; border-radius:50%; border:1.5px solid var(--brass); transition:background .15s; }
+.pin-dot.filled{ background:var(--brass); }
+.pin-grid{ display:grid; grid-template-columns:repeat(3,64px); gap:14px; }
+.pin-key{
+  width:64px; height:64px; border-radius:50%; border:1px solid var(--line-dark);
+  background:rgba(255,255,255,.05); color:var(--paper-2); font-size:1.3rem; font-weight:600;
+  cursor:pointer; transition:background .15s;
+}
+.pin-key:hover{ background:rgba(255,255,255,.12); }
+.pin-error{ color:#E4A386; font-family:var(--font-mono); font-size:.85rem; min-height:1.2em; }
+
+/* --- Toast --- */
+.toast{
+  position:fixed; left:50%; bottom:calc(24px + var(--safe-bottom)); transform:translate(-50%,120%);
+  background:var(--pine); color:var(--paper-2); padding:14px 20px; border-radius:999px;
+  font-weight:600; font-size:.9rem; box-shadow:var(--shadow-2); z-index:900;
+  transition:transform .25s ease; display:flex; align-items:center; gap:10px;
+}
+.toast.show{ transform:translate(-50%,0); }
+.toast.error{ background:var(--rust); }
+
+/* --- Scrollbar discrète --- */
+::-webkit-scrollbar{ width:10px; height:10px; }
+::-webkit-scrollbar-thumb{ background:var(--line); border-radius:999px; }
+
+@media print{
+  body *{ visibility:hidden; }
+  #ticket-impression, #ticket-impression *{ visibility:visible; }
+  #ticket-impression{ position:absolute; left:0; top:0; width:80mm; }
+}
